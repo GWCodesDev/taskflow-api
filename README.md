@@ -141,3 +141,9 @@ https://www.linkedin.com/in/gabriel-william7/
 
 🔗 GitHub:
 https://github.com/GabrielSoft
+
+---
+
+# 📷 Preview
+
+![Preview](./preview.png)

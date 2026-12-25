@@ -11,15 +11,18 @@ const {
 } = require("../controllers/userController");
 
 const authMiddleware = require("../middlewares/authMiddleware");
+const ownerMiddleware = require("../middlewares/ownerMiddleware");
 
-// 🔓 Rotas públicas
+// Rotas públicas
 router.post("/", createUser);
 router.post("/login", loginUser);
 
-// 🔒 Rotas protegidas (precisa de token)
+// Precisa de token
 router.get("/", authMiddleware, getUsers);
-router.get("/:id", authMiddleware, getUserById);
-router.put("/:id", authMiddleware, updateUser);
-router.delete("/:id", authMiddleware, deleteUser);
+
+// Precisa de token e ser o dono da conta
+router.get("/:id", authMiddleware, ownerMiddleware, getUserById);
+router.put("/:id", authMiddleware, ownerMiddleware, updateUser);
+router.delete("/:id", authMiddleware, ownerMiddleware, deleteUser);
 
 module.exports = router;

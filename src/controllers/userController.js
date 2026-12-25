@@ -2,13 +2,21 @@ const prisma = require("../config/prisma");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
-// 🔥 CREATE USER
-const createUser = async (req, res) => {
-  const { name, email, password } = req.body;
+const isText = (value) => typeof value === "string" && value.trim() !== "";
 
-  if (!name || !email || !password) {
+// CREATE USER
+const createUser = async (req, res) => {
+  const { name, email, password } = req.body ?? {};
+
+  if (!isText(name) || !isText(email) || !isText(password)) {
     return res.status(400).json({
       message: "Todos os campos são obrigatórios",
+    });
+  }
+
+  if (password.length < 8) {
+    return res.status(400).json({
+      message: "A senha precisa ter pelo menos 8 caracteres",
     });
   }
 
@@ -35,7 +43,7 @@ const createUser = async (req, res) => {
     });
 
   } catch (error) {
-    // 🔥 tratamento de email duplicado
+    // tratamento de email duplicado
     if (error.code === "P2002") {
       return res.status(400).json({
         message: "Email já cadastrado",
@@ -50,14 +58,13 @@ const createUser = async (req, res) => {
   }
 };
 
-// 🔥 GET ALL
+// GET ALL (sem e-mail: a lista é visível para qualquer conta)
 const getUsers = async (req, res) => {
   try {
     const users = await prisma.user.findMany({
       select: {
         id: true,
         name: true,
-        email: true,
         createdAt: true,
       },
     });
@@ -71,7 +78,7 @@ const getUsers = async (req, res) => {
   }
 };
 
-// 🔥 GET BY ID
+// GET BY ID (só a própria conta, ver ownerMiddleware)
 const getUserById = async (req, res) => {
   const { id } = req.params;
 
@@ -101,10 +108,16 @@ const getUserById = async (req, res) => {
   }
 };
 
-// 🔥 UPDATE
+// UPDATE (só a própria conta)
 const updateUser = async (req, res) => {
   const { id } = req.params;
-  const { name, email } = req.body;
+  const { name, email } = req.body ?? {};
+
+  if ((name !== undefined && !isText(name)) || (email !== undefined && !isText(email)) || (name === undefined && email === undefined)) {
+    return res.status(400).json({
+      message: "Envie um nome ou um e-mail válido",
+    });
+  }
 
   try {
     const user = await prisma.user.update({
@@ -124,13 +137,19 @@ const updateUser = async (req, res) => {
     });
 
   } catch (error) {
+    if (error.code === "P2002") {
+      return res.status(400).json({
+        message: "Email já cadastrado",
+      });
+    }
+
     return res.status(404).json({
       message: "Usuário não encontrado",
     });
   }
 };
 
-// 🔥 DELETE
+// DELETE (só a própria conta)
 const deleteUser = async (req, res) => {
   const { id } = req.params;
 
@@ -150,26 +169,27 @@ const deleteUser = async (req, res) => {
   }
 };
 
-// 🔐 LOGIN
+// LOGIN
 const loginUser = async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body ?? {};
+
+  if (!isText(email) || !isText(password)) {
+    return res.status(400).json({
+      message: "Informe e-mail e senha",
+    });
+  }
 
   try {
     const user = await prisma.user.findUnique({
       where: { email },
     });
 
-    if (!user) {
-      return res.status(404).json({
-        message: "Usuário não encontrado",
-      });
-    }
+    const validPassword = user && (await bcrypt.compare(password, user.password));
 
-    const validPassword = await bcrypt.compare(password, user.password);
-
+    // Mesma resposta nos dois casos, para não revelar quais e-mails têm conta
     if (!validPassword) {
       return res.status(401).json({
-        message: "Senha inválida",
+        message: "E-mail ou senha inválidos",
       });
     }
 
